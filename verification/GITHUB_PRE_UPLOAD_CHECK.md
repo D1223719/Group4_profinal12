@@ -115,26 +115,24 @@
 
 | 項目 | 結果 |
 |---|---|
-| 是否位於 Git repository | 否；工作區根目錄沒有 `.git`，`git rev-parse --show-toplevel` 回報不是 repository |
-| `git status --short --branch` | 無法執行：不是 Git repository |
-| `git ls-files` | 無法讀取追蹤清單 |
-| `git status --ignored --short` | 無法讀取實際 ignored／tracked 狀態 |
-| `git diff --stat`／`git diff --cached --stat` | 沒有 repository/index 可比較 |
-| `git log --all --stat` | 無本機提交歷史可檢查 |
-| branch、remote、未提交修改、衝突 | 均未知；不得推定為空或乾淨 |
-| 已追蹤／歷史授權資料 | 未能檢查；屬於上傳前重大阻塞 |
+| 是否位於 Git repository | 是；本工作區已初始化 Git，GitHub repository 為 Private |
+| `git status --short --branch` | `## main...origin/main`；推送後乾淨 |
+| `git ls-files` | 27 個明確核准的程式、測試及文件 |
+| `git status --ignored --short` | 本機 TEJ 原始資料、`processed/`、`results/`、環境及 TEJ 檢查文件顯示為 ignored |
+| `git diff --stat`／`git diff --cached --stat` | 推送後無未提交差異 |
+| `git log --all --stat` | 新建 repository 僅有首筆 root commit `62c302b`；無匯入舊歷史 |
+| branch、remote、未提交修改、衝突 | `main` 追蹤 `origin/main`；無未提交修改；沒有 PR 或合併 |
+| 已追蹤／歷史授權資料 | `git ls-files` 對敏感路徑掃描無命中；僅有首筆 commit，未包含上述資料 |
 
-已使用隔離的臨時 Git 工作目錄驗證 `.gitignore` 匹配行為；這不能代替正確 clone 的 `git check-ignore`、index 或歷史稽核。
+`git check-ignore -v` 已在實際 repository 驗證 TEJ 原始匯出、處理資料、結果、環境及本機檢查檔。此工作區先前沒有 Git metadata，因此沒有可匯入或檢查的舊本機提交歷史。
 
 ### 建議的後續 Git 操作順序（尚未執行）
 
-1. 由組員提供或開啟正確的 GitHub repository clone；**不要在目前資料工作區直接 `git init`**。
-2. 先執行 `git status --short --branch`、`git remote -v`、`git branch -a`、`git ls-files`、`git status --ignored --short`、`git diff --stat`、`git diff --cached --stat`、`git log --all --stat`。
-3. 針對 TEJ 原始目錄、`processed/`、`results/`、ZIP、環境及授權報告執行 `git check-ignore -v <path>`；另查 `git ls-files` 與 `git log --all -- <敏感路徑>`。
-4. 若任何授權資料曾被追蹤或提交，先停止上傳並由組員／資料授權負責人處理；不要在本次操作中重寫歷史或強制推送。
-5. 逐項核准 C 節候選清單後才可明確列檔 `git add <approved paths>`，不可使用 `git add .`；檢查 `git diff --cached --stat`、`git diff --cached --check`、`git status`，再由使用者決定是否 commit。
-6. 建議 commit message：`feat: complete week 3 ETF replication and MVP improvements`。
-7. 核准後在第三週作業分支 push，建立 PR 回 `main`；建議 PR 標題：`Week 3 - 0056 ETF Replication and MVP Improvements`。
+以下 PR 流程尚未執行；若課程要求透過 PR 繳交，請由組員決定是否另開作業分支及 PR。
+
+1. 已推送 `main`；後續修改先確認 `git status --short --branch`、`git remote -v` 及 `.gitignore`。
+2. 變更只明確加入核准檔案，避免 `git add .`；每次提交前檢查 staged paths、`git diff --cached --check` 與敏感資料路徑。
+3. 建議 PR 標題：`Week 3 - 0056 ETF Replication and MVP Improvements`。
 
 建議 PR 說明草稿（只在正確 clone、逐檔核准及資料歷史檢查後使用）：
 
@@ -158,23 +156,25 @@
 - 官方指數規則連結、第一週 MVP 規格與組員研究方向待確認。
 ```
 
-本次未建立分支、未 `git add`、未 commit、未 push、未建立 PR、未合併 main。
+已建立本地 `main`、明確 stage 27 個檔案、commit 並 push 至新 Private repository；未建立 PR、未合併 main、未 force push 或重寫歷史。
 
 ## G. 最終判斷
 
-1. **專案是否符合 GitHub 上傳資料安全要求？** `.gitignore` 對目前已知授權路徑及結果的規則經隔離測試有效，並保留合成 CSV；但因沒有 Git repository，無法檢查實際 index、遠端或歷史。**目前只能判定規則部分符合，不能核發 GitHub 安全上傳通過。**
+1. **專案是否符合 GitHub 上傳資料安全要求？** 已推送的 27 個檔案不含原始 TEJ 檔、處理資料、`results/`、虛擬環境或本機 TEJ 檢查文件；repository 為 Private，實際 index 及忽略規則已核對。程式中的欄位映射／TEJ 欄位名稱及衍生方法分享權仍依組員及授權條款人工確認。
 2. **專案是否能執行自動化驗收？** 可以。Python 3.11.15 下 14 項 unittest 通過、`compileall` 通過；測試採合成資料，無需 TEJ 輸入。
 3. **是否符合老師 MVP 與第三週要求？** 本次使用者列明的 V1/V2、PIT、成本、四版本探索回測及資料限制均保留並整理；但沒有第一週 MVP 原始規格或教師 handout 可比對，且 Gherkin 尚無 Behave runner。整體課程符合度為**部分確認**，不可宣稱所有課程要求均已驗收。
-4. **仍需人工確認？** 正確 Git clone／branch／remote／提交歷史；有無曾提交 TEJ 資料；TEJ 原始及衍生結果分享權；0056 含息與個股調整價定義；PIT 歷史可得時間；官方指數編製規則連結；第一週 MVP 規格；第四組研究改善方向。
-5. **是否可以開始 Commit 及 PR？** **目前不可以。** 先取得正確 clone，完成歷史／追蹤資料掃描並由組員核准候選檔；資料若曾出現在歷史提交，按授權流程處理後再決定是否開始 PR。此項與本機程式測試通過是兩個不同判斷。
+4. **仍需人工確認？** TEJ 原始及衍生資料分享權；0056 含息與個股調整價定義；PIT 歷史可得時間；官方指數編製規則連結；第一週 MVP 規格；第四組研究改善方向。若課程規定 PR 繳交，尚需組員確認分支與 PR 流程。
+5. **是否已上傳？** 是。新建 Private repository、首筆 commit `62c302b` 已推送至 `main`。未建立 PR 或合併；正式 0056 績效比較及授權待確認事項仍未完成。
 
 ## H. 上傳作業追加紀錄（2026-11-29）
 
 以下狀態更新原始檢查時的「目前不是 Git repository」結論；原檢查紀錄仍保留作為上傳前狀態證據。
 
 - 使用者確認此專案尚未上傳過 GitHub，並選擇建立 **Private** repository。
-- GitHub 上已建立空 repository：`https://github.com/D1223719/tejprofinal_12`。
-- 本機已初始化 `main` 分支，並明確 stage 27 個程式、測試、課程文件及安全驗收檔；未使用 `git add .`。
+- GitHub 上已建立 Private repository：`https://github.com/D1223719/tejprofinal_12`；設定頁確認 repository visibility 為 Private。
+- 本機已初始化 `main` 分支，並明確 stage 27 個程式、測試、課程文件及安全驗收檔；未使用 `git add .`。Commit `62c302b` 已推送，`git ls-remote origin refs/heads/main` 回報同一 commit。
 - stage 清單不含 TEJ Excel/CSV/ZIP、`processed/`、`results/`、虛擬環境、`TEJ_DATA_CHECK.md`、TEJ Pro 欄位檢查清單或本機 TEJ 協作紀錄。`git check-ignore` 已在此 repository 對這些路徑逐一驗證。
 - 本次執行 `python -m unittest discover -s tests -v`：14 項通過；`python -m compileall -q app tests` 通過；`git diff --cached --check` 通過。
-- 建立 repository 不等於確認 TEJ 授權或正式績效口徑；遠端只準備接收上列程式及一般文件，不含 `results/` 中的績效與明細。
+- 推送後 GitHub 專案頁可見程式與文件目錄；遠端不含 `results/` 中的績效與明細，也不含 TEJ 原始及處理資料。
+- 推送後 `git status --short --branch` 顯示 `main...origin/main` 且工作樹乾淨；14 項 unittest、編譯及 staged diff check 均通過。
+- 建立／推送程式與文件不等於確認 TEJ 授權、TEJ 欄位定義或正式 0056 績效口徑。
