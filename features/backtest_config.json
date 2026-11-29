@@ -1,0 +1,20 @@
+{
+  "start_date": "2018-01-01",
+  "sensitivity_start_date": "2018-07-01",
+  "end_date": "2026-11-26",
+  "initial_signal_month": "2017-12",
+  "formal_start_year": 2018,
+  "market_cap_universe_size": 150,
+  "window_months": 12,
+  "v1_holdings_count": 50,
+  "v2_holdings_before_2022_12": 30,
+  "v2_holdings_from_2022_12": 50,
+  "initial_capital_ntd": 1000000,
+  "commission_rate": 0.001425,
+  "sell_tax_rate": 0.003,
+  "slippage_bps_per_side": 10,
+  "annual_trading_days": 252,
+  "risk_free_rate_annual": 0.0,
+  "adjusted_price_distribution_treatment_confirmed": false,
+  "benchmark_return_definition_confirmed": false
+}
