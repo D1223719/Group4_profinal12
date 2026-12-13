@@ -77,6 +77,17 @@ def synthetic_inputs(zero_volume_on_entry: bool = False, suspended_day: bool = F
 
 
 class BacktestTests(unittest.TestCase):
+    def test_single_variant_uses_fixed_holdings_count(self) -> None:
+        prices, dividends, calendar, config = synthetic_inputs()
+        config["single_holdings_count"] = 2
+        config["momentum_window_months"] = 12
+        config["single_max_weight"] = 0.08
+        run = run_strategy(prices, dividends, pd.DatetimeIndex(calendar), config, "SINGLE", set())
+        self.assertEqual(run.variant, "SINGLE")
+        self.assertEqual(run.rebalance_events.iloc[0]["selected_count"], 2)
+        weights = list(run.weights_by_day[pd.Timestamp("2018-01-02")].values())
+        self.assertAlmostEqual(sum(weights), 1.0)
+
     def test_signal_date_precedes_execution_and_cost_is_charged(self) -> None:
         prices, dividends, calendar, config = synthetic_inputs()
         run = run_strategy(prices, dividends, pd.DatetimeIndex(calendar), config, "V1", set())

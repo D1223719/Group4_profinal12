@@ -23,3 +23,10 @@ Feature: PIT-safe high-dividend ETF replication
     Then the signal date is 2017-12-29
     And the execution proxy date is 2018-01-02
     # Implemented by tests.test_backtest.BacktestTests.test_signal_date_precedes_execution_and_cost_is_charged
+
+  Scenario: One risk-adjusted momentum portfolio is used
+    Given the selected 50 stocks have trailing return and volatility data
+    When the single strategy builds target weights
+    Then weights are proportional to positive return-to-volatility scores
+    And no individual target weight exceeds 8%
+    And the target weights sum to 100%

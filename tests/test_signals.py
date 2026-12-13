@@ -2,7 +2,10 @@ import unittest
 
 import pandas as pd
 
-from app.signal_dividend_yield import calculate_dividend_yield
+from app.signal_dividend_yield import (
+    calculate_dividend_yield,
+    calculate_risk_adjusted_momentum_weights,
+)
 from app.universe_builder import build_universe
 
 
@@ -104,6 +107,66 @@ class UniverseTests(unittest.TestCase):
 
 
 class DividendYieldTests(unittest.TestCase):
+    def test_few_positive_momentum_stocks_still_fully_weight_and_respect_cap(self) -> None:
+        selected = pd.DataFrame(
+            [
+                {"stock_code": f"{i:04d}", "selected": True}
+                for i in range(1101, 1151)
+            ]
+        )
+        dates = pd.date_range("2023-06-05", "2024-06-03", periods=100)
+        rows = []
+        for i, code in enumerate(selected["stock_code"]):
+            trend = 1.5 if i < 8 else 0.95
+            for j, date in enumerate(dates):
+                rows.append(
+                    {
+                        "stock_code": code,
+                        "date": date,
+                        "adjusted_close_ntd": trend ** (j / 30),
+                    }
+                )
+        weighted = calculate_risk_adjusted_momentum_weights(
+            selected,
+            pd.DataFrame(rows),
+            pd.Timestamp("2024-06-03"),
+            max_weight=0.08,
+        )
+        self.assertAlmostEqual(float(weighted["target_weight"].sum()), 1.0)
+        self.assertLessEqual(float(weighted["target_weight"].max()), 0.08)
+
+    def test_risk_adjusted_momentum_weights_higher_score_more_weight_but_capped(self) -> None:
+        selected = pd.DataFrame(
+            [
+                {"stock_code": "1101", "selected": True},
+                {"stock_code": "1102", "selected": True},
+                {"stock_code": "1103", "selected": True},
+            ]
+        )
+        dates = pd.date_range("2023-06-05", "2024-06-03", periods=100)
+        rows = []
+        for code, trend in [("1101", 1.5), ("1102", 1.1), ("1103", 0.9)]:
+            for i, date in enumerate(dates):
+                rows.append(
+                    {
+                        "stock_code": code,
+                        "date": date,
+                        "adjusted_close_ntd": trend ** (i / 30),
+                    }
+                )
+        weighted = calculate_risk_adjusted_momentum_weights(
+            selected,
+            pd.DataFrame(rows),
+            pd.Timestamp("2024-06-03"),
+            max_weight=0.50,
+        )
+        self.assertAlmostEqual(float(weighted["target_weight"].sum()), 1.0)
+        self.assertLessEqual(float(weighted["target_weight"].max()), 0.50)
+        self.assertGreater(
+            float(weighted.loc[weighted["stock_code"].eq("1101"), "target_weight"].iloc[0]),
+            float(weighted.loc[weighted["stock_code"].eq("1103"), "target_weight"].iloc[0]),
+        )
+
     def test_highest_yield_is_ranked_first(self) -> None:
         universe = make_universe()
         dividends = pd.DataFrame(

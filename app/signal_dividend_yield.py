@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
+import numpy as np
 import pandas as pd
 
 
@@ -98,3 +99,144 @@ def calculate_dividend_yield(
         ascending=[False, False, True],
         kind="stable",
     ).reset_index(drop=True)
+
+
+def calculate_risk_adjusted_momentum_weights(
+    selected: pd.DataFrame,
+    prices: pd.DataFrame,
+    signal_date: pd.Timestamp,
+    annual_trading_days: int = 252,
+    window_months: int = 12,
+    max_weight: float = 0.08,
+) -> pd.DataFrame:
+    """Allocate selected stocks by trailing return-to-volatility, using only PIT-known prices."""
+    if max_weight <= 0 or max_weight > 1:
+        raise ValueError("max_weight must be in (0, 1]")
+
+    signal_date = pd.Timestamp(signal_date).normalize()
+    window_start = signal_date - pd.DateOffset(months=window_months)
+    result = selected.copy()
+    rows = []
+
+    for code in result["stock_code"].astype(str):
+        history = prices.loc[
+            prices["stock_code"].astype(str).eq(code)
+            & prices["date"].ge(window_start)
+            & prices["date"].lt(signal_date)
+        ].sort_values("date")
+        history = history.loc[
+            history["adjusted_close_ntd"].notna()
+            & history["adjusted_close_ntd"].gt(0)
+        ]
+
+        if len(history) < 20:
+            annual_return = np.nan
+            annual_volatility = np.nan
+            score = 0.0
+        else:
+            closes = history["adjusted_close_ntd"].astype(float)
+            daily_returns = closes.pct_change().dropna()
+            if len(daily_returns) < 2:
+                annual_return = np.nan
+                annual_volatility = np.nan
+                score = 0.0
+            else:
+                annual_return = (
+                    float(closes.iloc[-1] / closes.iloc[0]) ** (
+                        annual_trading_days / len(daily_returns)
+                    ) - 1
+                )
+                annual_volatility = float(
+                    daily_returns.std(ddof=1) * np.sqrt(annual_trading_days)
+                )
+                score = (
+                    annual_return / annual_volatility
+                    if annual_volatility > 0
+                    else 0.0
+                )
+
+        rows.append(
+            {
+                "stock_code": code,
+                "risk_adjusted_momentum_score": max(float(score), 0.0),
+                "annualized_momentum_return_pct": (
+                    annual_return * 100 if pd.notna(annual_return) else np.nan
+                ),
+                "annualized_volatility_pct": (
+                    annual_volatility * 100 if pd.notna(annual_volatility) else np.nan
+                ),
+            }
+        )
+
+    metrics = pd.DataFrame(rows)
+    if result.empty:
+        return result.assign(
+            target_weight=pd.Series(dtype="float64"),
+            risk_adjusted_momentum_score=pd.Series(dtype="float64"),
+        )
+    result["stock_code"] = result["stock_code"].astype(str)
+    if "stock_code" not in metrics.columns:
+        result["target_weight"] = 1.0 / len(result)
+        result["risk_adjusted_momentum_score"] = 0.0
+        return result
+    result = result.merge(metrics, on="stock_code", how="left")
+    score_total = float(result["risk_adjusted_momentum_score"].sum())
+    result["target_weight"] = 0.0
+    if score_total > 0:
+        weights = result["risk_adjusted_momentum_score"] / score_total
+        if len(weights) == 0:
+            result["target_weight"] = 1.0 / len(result)
+        else:
+            positive = weights > 0
+            zero = ~positive
+            final_weights = pd.Series(0.0, index=weights.index)
+            positive_count = int(positive.sum())
+
+            if positive_count:
+                positive_weights = (
+                    weights.loc[positive] / float(weights.loc[positive].sum())
+                )
+                positive_budget = min(1.0, positive_count * max_weight)
+                positive_weights = positive_weights * positive_budget
+
+                for _ in range(positive_count):
+                    over = positive_weights > max_weight
+                    if not over.any():
+                        break
+                    excess = float(
+                        (positive_weights.loc[over] - max_weight).sum()
+                    )
+                    positive_weights.loc[over] = max_weight
+                    uncapped = ~over
+                    uncapped_total = float(
+                        positive_weights.loc[uncapped].sum()
+                    )
+                    if uncapped.any() and uncapped_total > 0:
+                        positive_weights.loc[uncapped] += (
+                            excess
+                            * positive_weights.loc[uncapped]
+                            / uncapped_total
+                        )
+                    else:
+                        if uncapped.any():
+                            positive_weights.loc[uncapped] = (
+                                excess / int(uncapped.sum())
+                            )
+
+                final_weights.loc[positive] = positive_weights.clip(
+                    upper=max_weight
+                )
+
+            residual = max(0.0, 1.0 - float(final_weights.sum()))
+            if residual > 0 and int(zero.sum()):
+                final_weights.loc[zero] = residual / int(zero.sum())
+
+            weight_total = float(final_weights.sum())
+            if weight_total > 0:
+                final_weights = final_weights / weight_total
+            weights = final_weights
+            result["target_weight"] = weights.astype(float)
+    else:
+        result["target_weight"] = 1.0 / len(result) if len(result) else 0.0
+
+    return result

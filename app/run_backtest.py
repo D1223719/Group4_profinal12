@@ -13,7 +13,7 @@ from app.backtest import (
     run_strategy,
     turnover_summary,
 )
-from app.benchmark import build_formal_comparison
+from app.benchmark import build_exploratory_comparison, build_formal_comparison
 from app.data_loader import load_inputs
 from app.report import (
     build_diagnostics,
@@ -37,29 +37,16 @@ def main() -> None:
     )
 
     runs = []
-    for variant in ("V1", "V2"):
-        runs.append(
-            run_strategy(
-                data.prices,
-                data.dividends,
-                trading_calendar,
-                config,
-                variant,
-                disputed_keys,
-            )
+    runs.append(
+        run_strategy(
+            data.prices,
+            data.dividends,
+            trading_calendar,
+            config,
+            "SINGLE",
+            disputed_keys,
         )
-    july_config = dict(config, start_date=config["sensitivity_start_date"])
-    for variant in ("V1_Jul2018", "V2_Jul2018"):
-        runs.append(
-            run_strategy(
-                data.prices,
-                data.dividends,
-                trading_calendar,
-                july_config,
-                variant,
-                disputed_keys,
-            )
-        )
+    )
 
     daily_values = pd.concat([run.daily_values for run in runs], ignore_index=True)
     rebalance_events = pd.concat(
@@ -97,6 +84,11 @@ def main() -> None:
         initial_capital=float(config["initial_capital_ntd"]),
         annual_trading_days=int(config["annual_trading_days"]),
     )
+    exploratory_comparison = build_exploratory_comparison(
+        runs,
+        data.benchmark,
+        initial_capital=float(config["initial_capital_ntd"]),
+    )
     diagnostics = build_diagnostics(root, data, disputed_keys, runs)
     results_dir.mkdir(parents=True, exist_ok=True)
 
@@ -122,6 +114,11 @@ def main() -> None:
     )
     formal_comparison.to_csv(
         results_dir / "formal_benchmark_comparison.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    exploratory_comparison.to_csv(
+        results_dir / "exploratory_benchmark_comparison.csv",
         index=False,
         encoding="utf-8-sig",
     )

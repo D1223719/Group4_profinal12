@@ -6,7 +6,10 @@ from typing import Any
 
 import pandas as pd
 
-from app.signal_dividend_yield import calculate_dividend_yield
+from app.signal_dividend_yield import (
+    calculate_dividend_yield,
+    calculate_risk_adjusted_momentum_weights,
+)
 from app.universe_builder import universe_for_date
 
 
@@ -71,6 +74,8 @@ def rebalance_schedule(
 
 
 def _holdings_count(variant: str, signal_date: pd.Timestamp, config: dict[str, Any]) -> int:
+    if variant == "SINGLE":
+        return int(config["single_holdings_count"])
     strategy = variant.split("_", maxsplit=1)[0]
     if strategy == "V1":
         return int(config["v1_holdings_count"])
@@ -117,6 +122,15 @@ def _build_signals(
             exclude_disputed_years=disputed_keys,
         )
         selected = signals.loc[signals["selected"]].copy()
+        if variant == "SINGLE":
+            selected = calculate_risk_adjusted_momentum_weights(
+                selected,
+                prices,
+                signal_date,
+                annual_trading_days=int(config["annual_trading_days"]),
+                window_months=int(config["momentum_window_months"]),
+                max_weight=float(config["single_max_weight"]),
+            )
         selected_sensitivity = sensitivity.loc[sensitivity["selected"]]
         selected_codes = set(selected["stock_code"].astype(str))
         sensitivity_codes = set(selected_sensitivity["stock_code"].astype(str))
